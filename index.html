@@ -1,5 +1,6 @@
+
 <!DOCTYPE html>
-<html lang="bn">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,17 +9,17 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#101827;color:white;font-family:Arial;padding:15px}
-header{text-align:center;color:#36d6b0;font-size:30px;padding:15px}
+header{text-align:center;color:#36d6b0;font-size:30px;padding:15px;font-weight:bold}
 main{max-width:600px;margin:auto}
 .panel{background:#1c293b;padding:16px;border-radius:12px;margin:12px 0}
-input,button{width:100%;padding:13px;margin:6px 0;border:0;border-radius:8px}
+input,button{width:100%;padding:13px;margin:6px 0;border:0;border-radius:8px;font-size:15px}
+input{background:white;color:#111}
 button{background:#36d6b0;font-weight:bold;cursor:pointer}
-input{background:white}
 .hidden{display:none}
-#chatArea{height:260px;overflow:auto;background:#0c1421;padding:10px;border-radius:8px}
+#chatArea{height:280px;overflow:auto;background:#0c1421;padding:10px;border-radius:8px}
 .msg{background:#263b52;padding:10px;margin:7px 0;border-radius:8px;overflow-wrap:anywhere}
 #users button{background:#34465d;color:white;text-align:left}
-small{color:#b8c4d5}
+#status{color:#ffd27a;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -27,11 +28,13 @@ small{color:#b8c4d5}
 
 <div class="panel" id="authBox">
 <h2>Welcome to TALKORA</h2>
+<p>Connect with everyone</p>
 <input id="email" type="email" placeholder="Email address">
-<input id="password" type="password" placeholder="Password">
+<input id="password" type="password" placeholder="TALKORA password">
 <button onclick="signup()">CREATE ACCOUNT</button>
 <button onclick="login()">LOGIN</button>
-<p id="status">Login or create an account</p>
+<button onclick="resetPassword()">FORGOT PASSWORD</button>
+<p id="status">Login or create an account.</p>
 </div>
 
 <div id="appBox" class="hidden">
@@ -47,8 +50,8 @@ Welcome, <span id="myName"></span>
 
 <div class="panel">
 <h3 id="chatName">Private Chat</h3>
-<div id="chatArea"></div>
-<input id="message" placeholder="Write a message...">
+<div id="chatArea">Select a user to start chatting.</div>
+<input id="message" placeholder="Write your message...">
 <button onclick="sendMessage()">SEND MESSAGE</button>
 <hr>
 <p>Send picture or audio file</p>
@@ -60,6 +63,7 @@ Welcome, <span id="myName"></span>
 </div>
 
 </main>
+
 <script>
 const SUPABASE_URL="https://tempuozezmjjbntpoolu.supabase.co";
 const SUPABASE_KEY="sb_publishable_Kbbh9HM1lJaWN1aJTVPqxQ_LHnvxxev";
@@ -68,6 +72,7 @@ const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 let currentUser=null;
 let currentChat=null;
 let messageChannel=null;
+let shownMessages=new Set();
 
 function status(t){
  document.getElementById("status").textContent=t;
@@ -76,24 +81,58 @@ function status(t){
 async function signup(){
  const email=document.getElementById("email").value.trim();
  const password=document.getElementById("password").value;
+
  if(!email||password.length<6){
-  status("Email and password (minimum 6 characters) required.");
+  status("Enter email and password (minimum 6 characters).");
   return;
  }
+
  const {error}=await db.auth.signUp({email,password});
- status(error?error.message:"Account created. Check your email.");
+ status(error?error.message:"Account created. Check your email for confirmation link.");
 }
 
 async function login(){
  const email=document.getElementById("email").value.trim();
  const password=document.getElementById("password").value;
- const {data,error}=await db.auth.signInWithPassword({email,password});
- if(error){status(error.message);return;}
+
+ if(!email||!password){
+  status("Enter your email and password.");
+  return;
+ }
+
+ status("Logging in...");
+
+ const {data,error}=await db.auth.signInWithPassword({
+  email:email,
+  password:password
+ });
+
+ if(error){
+  status(error.message);
+  return;
+ }
+
  currentUser=data.user;
  await showApp();
 }
 
+async function resetPassword(){
+ const email=document.getElementById("email").value.trim();
+
+ if(!email){
+  status("Enter your email address first.");
+  return;
+ }
+
+ const {error}=await db.auth.resetPasswordForEmail(email,{
+  redirectTo:window.location.origin+window.location.pathname
+ });
+
+ status(error?error.message:"Password reset link sent. Check your email.");
+}
+
 async function logout(){
+ if(messageChannel) await db.removeChannel(messageChannel);
  await db.auth.signOut();
  location.reload();
 }
@@ -108,13 +147,22 @@ async function showApp(){
 async function loadUsers(){
  const box=document.getElementById("users");
  box.textContent="Loading users...";
+
  const {data,error}=await db.from("profiles")
  .select("id,username,display_name")
  .neq("id",currentUser.id);
 
- if(error){box.textContent="Error: "+error.message;return;}
+ if(error){
+  box.textContent="Could not load users: "+error.message;
+  return;
+ }
+
  box.innerHTML="";
- if(!data.length){box.textContent="No other users found.";return;}
+
+ if(!data||data.length===0){
+  box.textContent="No other users found.";
+  return;
+ }
 
  data.forEach(user=>{
   const b=document.createElement("button");
@@ -125,10 +173,22 @@ async function loadUsers(){
 }
 
 async function openChat(user){
+ const box=document.getElementById("chatArea");
+ box.textContent="Opening private chat...";
+
  const {data,error}=await db.rpc("create_private_chat",{
   target_user:user.id
  });
- if(error){alert("Chat error: "+error.message);return;}
+
+ if(error){
+  box.textContent="Chat error: "+error.message;
+  return;
+ }
+
+ if(!data){
+  box.textContent="Chat ID was not returned.";
+  return;
+ }
 
  currentChat=data;
  document.getElementById("chatName").textContent=
@@ -148,294 +208,51 @@ async function openChat(user){
   showMessage(payload.new);
  })
  .subscribe();
+
 }
 
 async function loadMessages(){
  const box=document.getElementById("chatArea");
- box.innerHTML="Loading messages...";
+ box.textContent="Loading messages...";
+ shownMessages.clear();
+
  const {data,error}=await db.from("messages")
  .select("*")
  .eq("conversation_id",currentChat)
  .order("created_at");
 
- if(error){box.textContent=error.message;return;}
- box.innerHTML="";
- for(const m of data) await showMessage(m);
-}
-
-async function showMessage(m){
- const box=document.getElementById("chatArea");
- const div=document.createElement("div");
- div.className="msg";
-
- if(m.message_type==="image"||m.message_type==="audio"){
-  const {data,error}=await db.storage
-  .from("talkora-media").createSignedUrl(m.media_path,3600);
-
-  if(error){div.textContent="Media unavailable";box.appendChild(div);return;}
-
-  if(m.message_type==="image"){
-   const img=document.createElement("img");
-   img.src=data.signedUrl;
-   img.style.maxWidth="100%";
-   div.appendChild(img);
-  }else{
-   const audio=document.createElement("audio");
-   audio.controls=true;
-   audio.src=data.signedUrl;
-   div.appendChild(audio);
-  }
- }else{
-  div.textContent=m.body;
- }
-
- box.appendChild(div);
- box.scrollTop=box.scrollHeight;
-}
-
-async function sendMessage(){
- if(!currentChat)return alert("Select a user first.");
- const input=document.getElementById("message");
- const body=input.value.trim();
- if(!body)return;
-
- const {error}=await db.from("messages").insert({
-  conversation_id:currentChat,
-  sender_id:currentUser.id,
-  body:body,
-  message_type:"text"
- });
-
- if(error){alert(error.message);return;}
- input.value="";
-}
-
-async function uploadMedia(){
- if(!currentChat)return alert("Select a user first.");
-
- const file=document.getElementById("mediaFile").files[0];
- if(!file)return alert("Choose a picture or audio file.");
-
- const type=file.type.startsWith("image/")?"image":
- file.type.startsWith("audio/")?"audio":null;
-
- if(!type)return alert("Only images and audio files are supported.");
-
- const path=currentChat+"/"+currentUser.id+"/"+Date.now()+"_"+file.name;
-
- const {error:uploadError}=await db.storage
- .from("talkora-media").upload(path,file);
-
- if(uploadError){alert(uploadError.message);return;}
-
- const {error}=await db.from("messages").insert({
-  conversation_id:currentChat,
-  sender_id:currentUser.id,
-  body:type,
-  message_type:type,
-  media_path:path,
-  media_mime_type:file.type
- });
-
- if(error){alert(error.message);return;}
- document.getElementById("mediaFile").value="";
- alert("File sent.");
-}
-
-function startCall(type){
- alert(type==="audio"?
- "Audio calling is not connected yet.":
- "Video calling is not connected yet.");
-}
-
-async function checkSession(){
- const {data}=await db.auth.getSession();
- if(data.session){
-  currentUser=data.session.user;
-  await showApp();
- }
-}
-
-checkSession();
-</script>
-</body>
-</html><!DOCTYPE html>
-<html lang="bn">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TALKORA</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#101827;color:white;font-family:Arial;padding:15px}
-header{text-align:center;color:#36d6b0;font-size:30px;padding:15px}
-main{max-width:600px;margin:auto}
-.panel{background:#1c293b;padding:16px;border-radius:12px;margin:12px 0}
-input,button{width:100%;padding:13px;margin:6px 0;border:0;border-radius:8px}
-button{background:#36d6b0;font-weight:bold;cursor:pointer}
-input{background:white}
-.hidden{display:none}
-#chatArea{height:260px;overflow:auto;background:#0c1421;padding:10px;border-radius:8px}
-.msg{background:#263b52;padding:10px;margin:7px 0;border-radius:8px;overflow-wrap:anywhere}
-#users button{background:#34465d;color:white;text-align:left}
-small{color:#b8c4d5}
-</style>
-</head>
-<body>
-<header>TALKORA</header>
-<main>
-
-<div class="panel" id="authBox">
-<h2>Welcome to TALKORA</h2>
-<input id="email" type="email" placeholder="Email address">
-<input id="password" type="password" placeholder="Password">
-<button onclick="signup()">CREATE ACCOUNT</button>
-<button onclick="login()">LOGIN</button>
-<p id="status">Login or create an account</p>
-</div>
-
-<div id="appBox" class="hidden">
-<div class="panel">
-Welcome, <span id="myName"></span>
-<button onclick="logout()">LOGOUT</button>
-</div>
-
-<div class="panel">
-<h3>People</h3>
-<div id="users">Loading users...</div>
-</div>
-
-<div class="panel">
-<h3 id="chatName">Private Chat</h3>
-<div id="chatArea"></div>
-<input id="message" placeholder="Write a message...">
-<button onclick="sendMessage()">SEND MESSAGE</button>
-<hr>
-<p>Send picture or audio file</p>
-<input id="mediaFile" type="file" accept="image/*,audio/*">
-<button onclick="uploadMedia()">SEND FILE</button>
-<button onclick="startCall('audio')">AUDIO CALL</button>
-<button onclick="startCall('video')">VIDEO CALL</button>
-</div>
-</div>
-
-</main>
-<script>
-const SUPABASE_URL="https://tempuozezmjjbntpoolu.supabase.co";
-const SUPABASE_KEY="sb_publishable_Kbbh9HM1lJaWN1aJTVPqxQ_LHnvxxev";
-const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-
-let currentUser=null;
-let currentChat=null;
-let messageChannel=null;
-
-function status(t){
- document.getElementById("status").textContent=t;
-}
-
-async function signup(){
- const email=document.getElementById("email").value.trim();
- const password=document.getElementById("password").value;
- if(!email||password.length<6){
-  status("Email and password (minimum 6 characters) required.");
+ if(error){
+  box.textContent="Message error: "+error.message;
   return;
  }
- const {error}=await db.auth.signUp({email,password});
- status(error?error.message:"Account created. Check your email.");
-}
 
-async function login(){
- const email=document.getElementById("email").value.trim();
- const password=document.getElementById("password").value;
- const {data,error}=await db.auth.signInWithPassword({email,password});
- if(error){status(error.message);return;}
- currentUser=data.user;
- await showApp();
-}
-
-async function logout(){
- await db.auth.signOut();
- location.reload();
-}
-
-async function showApp(){
- document.getElementById("authBox").classList.add("hidden");
- document.getElementById("appBox").classList.remove("hidden");
- document.getElementById("myName").textContent=currentUser.email;
- await loadUsers();
-}
-
-async function loadUsers(){
- const box=document.getElementById("users");
- box.textContent="Loading users...";
- const {data,error}=await db.from("profiles")
- .select("id,username,display_name")
- .neq("id",currentUser.id);
-
- if(error){box.textContent="Error: "+error.message;return;}
  box.innerHTML="";
- if(!data.length){box.textContent="No other users found.";return;}
 
- data.forEach(user=>{
-  const b=document.createElement("button");
-  b.textContent=user.display_name||user.username||"TALKORA User";
-  b.onclick=()=>openChat(user);
-  box.appendChild(b);
- });
-}
+ if(!data.length){
+  box.textContent="No messages yet. Say hello!";
+ }
 
-async function openChat(user){
- const {data,error}=await db.rpc("create_private_chat",{
-  target_user:user.id
- });
- if(error){alert("Chat error: "+error.message);return;}
-
- currentChat=data;
- document.getElementById("chatName").textContent=
- user.display_name||user.username||"Private Chat";
-
- await loadMessages();
-
- if(messageChannel) await db.removeChannel(messageChannel);
-
- messageChannel=db.channel("chat-"+currentChat)
- .on("postgres_changes",{
-  event:"INSERT",
-  schema:"public",
-  table:"messages",
-  filter:"conversation_id=eq."+currentChat
- },payload=>{
-  showMessage(payload.new);
- })
- .subscribe();
-}
-
-async function loadMessages(){
- const box=document.getElementById("chatArea");
- box.innerHTML="Loading messages...";
- const {data,error}=await db.from("messages")
- .select("*")
- .eq("conversation_id",currentChat)
- .order("created_at");
-
- if(error){box.textContent=error.message;return;}
- box.innerHTML="";
- for(const m of data) await showMessage(m);
+ for(const m of data){
+  await showMessage(m);
+ }
 }
 
 async function showMessage(m){
+ if(m.id&&shownMessages.has(m.id))return;
+ if(m.id)shownMessages.add(m.id);
+
  const box=document.getElementById("chatArea");
  const div=document.createElement("div");
  div.className="msg";
 
  if(m.message_type==="image"||m.message_type==="audio"){
   const {data,error}=await db.storage
-  .from("talkora-media").createSignedUrl(m.media_path,3600);
+  .from("talkora-media")
+  .createSignedUrl(m.media_path,3600);
 
-  if(error){div.textContent="Media unavailable";box.appendChild(div);return;}
-
-  if(m.message_type==="image"){
+  if(error){
+   div.textContent="Media unavailable: "+error.message;
+  }else if(m.message_type==="image"){
    const img=document.createElement("img");
    img.src=data.signedUrl;
    img.style.maxWidth="100%";
@@ -455,9 +272,14 @@ async function showMessage(m){
 }
 
 async function sendMessage(){
- if(!currentChat)return alert("Select a user first.");
+ if(!currentChat){
+  alert("Select a user first.");
+  return;
+ }
+
  const input=document.getElementById("message");
  const body=input.value.trim();
+
  if(!body)return;
 
  const {error}=await db.from("messages").insert({
@@ -467,27 +289,44 @@ async function sendMessage(){
   message_type:"text"
  });
 
- if(error){alert(error.message);return;}
+ if(error){
+  alert("Message error: "+error.message);
+  return;
+ }
+
  input.value="";
 }
 
 async function uploadMedia(){
- if(!currentChat)return alert("Select a user first.");
+ if(!currentChat){
+  alert("Select a user first.");
+  return;
+ }
 
  const file=document.getElementById("mediaFile").files[0];
- if(!file)return alert("Choose a picture or audio file.");
+ if(!file){
+  alert("Choose an image or audio file.");
+  return;
+ }
 
  const type=file.type.startsWith("image/")?"image":
  file.type.startsWith("audio/")?"audio":null;
 
- if(!type)return alert("Only images and audio files are supported.");
+ if(!type){
+  alert("Only images and audio files are supported.");
+  return;
+ }
 
  const path=currentChat+"/"+currentUser.id+"/"+Date.now()+"_"+file.name;
 
  const {error:uploadError}=await db.storage
- .from("talkora-media").upload(path,file);
+ .from("talkora-media")
+ .upload(path,file);
 
- if(uploadError){alert(uploadError.message);return;}
+ if(uploadError){
+  alert("Upload error: "+uploadError.message);
+  return;
+ }
 
  const {error}=await db.from("messages").insert({
   conversation_id:currentChat,
@@ -498,9 +337,13 @@ async function uploadMedia(){
   media_mime_type:file.type
  });
 
- if(error){alert(error.message);return;}
+ if(error){
+  alert("Message error: "+error.message);
+  return;
+ }
+
  document.getElementById("mediaFile").value="";
- alert("File sent.");
+ alert("File sent successfully.");
 }
 
 function startCall(type){
@@ -510,7 +353,13 @@ function startCall(type){
 }
 
 async function checkSession(){
- const {data}=await db.auth.getSession();
+ const {data,error}=await db.auth.getSession();
+
+ if(error){
+  status(error.message);
+  return;
+ }
+
  if(data.session){
   currentUser=data.session.user;
   await showApp();

@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -19,7 +18,7 @@ button{background:#36d6b0;font-weight:bold;cursor:pointer}
 #chatArea{height:280px;overflow:auto;background:#0c1421;padding:10px;border-radius:8px}
 .msg{background:#263b52;padding:10px;margin:7px 0;border-radius:8px;overflow-wrap:anywhere}
 #users button{background:#34465d;color:white;text-align:left}
-#status{color:#ffd27a;overflow-wrap:anywhere}
+.status{color:#ffd27a;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -34,7 +33,15 @@ button{background:#36d6b0;font-weight:bold;cursor:pointer}
 <button onclick="signup()">CREATE ACCOUNT</button>
 <button onclick="login()">LOGIN</button>
 <button onclick="resetPassword()">FORGOT PASSWORD</button>
-<p id="status">Login or create an account.</p>
+<p id="status" class="status">Login or create an account.</p>
+</div>
+
+<div class="panel hidden" id="resetBox">
+<h2>Set New Password</h2>
+<input id="newPassword" type="password" placeholder="New password">
+<input id="confirmPassword" type="password" placeholder="Confirm password">
+<button onclick="updatePassword()">UPDATE PASSWORD</button>
+<p id="resetStatus" class="status"></p>
 </div>
 
 <div id="appBox" class="hidden">
@@ -73,6 +80,7 @@ let currentUser=null;
 let currentChat=null;
 let messageChannel=null;
 let shownMessages=new Set();
+let recoveryMode=false;
 
 function status(t){
  document.getElementById("status").textContent=t;
@@ -102,10 +110,7 @@ async function login(){
 
  status("Logging in...");
 
- const {data,error}=await db.auth.signInWithPassword({
-  email:email,
-  password:password
- });
+ const {data,error}=await db.auth.signInWithPassword({email,password});
 
  if(error){
   status(error.message);
@@ -125,10 +130,38 @@ async function resetPassword(){
  }
 
  const {error}=await db.auth.resetPasswordForEmail(email,{
-  redirectTo:window.location.origin+window.location.pathname
+  redirectTo:"https://rafiqulmunna96-prog.github.io/TALKORA/"
  });
 
  status(error?error.message:"Password reset link sent. Check your email.");
+}
+
+async function updatePassword(){
+ const p1=document.getElementById("newPassword").value;
+ const p2=document.getElementById("confirmPassword").value;
+ const output=document.getElementById("resetStatus");
+
+ if(p1.length<6){
+  output.textContent="Password must be at least 6 characters.";
+  return;
+ }
+
+ if(p1!==p2){
+  output.textContent="Passwords do not match.";
+  return;
+ }
+
+ const {error}=await db.auth.updateUser({password:p1});
+
+ if(error){
+  output.textContent=error.message;
+  return;
+ }
+
+ output.textContent="Password updated successfully!";
+ currentUser=(await db.auth.getUser()).data.user;
+ document.getElementById("resetBox").classList.add("hidden");
+ await showApp();
 }
 
 async function logout(){
@@ -139,6 +172,7 @@ async function logout(){
 
 async function showApp(){
  document.getElementById("authBox").classList.add("hidden");
+ document.getElementById("resetBox").classList.add("hidden");
  document.getElementById("appBox").classList.remove("hidden");
  document.getElementById("myName").textContent=currentUser.email;
  await loadUsers();
@@ -208,7 +242,6 @@ async function openChat(user){
   showMessage(payload.new);
  })
  .subscribe();
-
 }
 
 async function loadMessages(){
@@ -228,13 +261,9 @@ async function loadMessages(){
 
  box.innerHTML="";
 
- if(!data.length){
-  box.textContent="No messages yet. Say hello!";
- }
+ if(!data.length) box.textContent="No messages yet. Say hello!";
 
- for(const m of data){
-  await showMessage(m);
- }
+ for(const m of data) await showMessage(m);
 }
 
 async function showMessage(m){
@@ -246,8 +275,7 @@ async function showMessage(m){
  div.className="msg";
 
  if(m.message_type==="image"||m.message_type==="audio"){
-  const {data,error}=await db.storage
-  .from("talkora-media")
+  const {data,error}=await db.storage.from("talkora-media")
   .createSignedUrl(m.media_path,3600);
 
   if(error){
@@ -279,7 +307,6 @@ async function sendMessage(){
 
  const input=document.getElementById("message");
  const body=input.value.trim();
-
  if(!body)return;
 
  const {error}=await db.from("messages").insert({
@@ -320,8 +347,7 @@ async function uploadMedia(){
  const path=currentChat+"/"+currentUser.id+"/"+Date.now()+"_"+file.name;
 
  const {error:uploadError}=await db.storage
- .from("talkora-media")
- .upload(path,file);
+ .from("talkora-media").upload(path,file);
 
  if(uploadError){
   alert("Upload error: "+uploadError.message);
@@ -352,6 +378,15 @@ function startCall(type){
  "Video calling is not connected yet.");
 }
 
+db.auth.onAuthStateChange(async(event,session)=>{
+ if(event==="PASSWORD_RECOVERY"){
+  recoveryMode=true;
+  document.getElementById("authBox").classList.add("hidden");
+  document.getElementById("appBox").classList.add("hidden");
+  document.getElementById("resetBox").classList.remove("hidden");
+ }
+});
+
 async function checkSession(){
  const {data,error}=await db.auth.getSession();
 
@@ -360,7 +395,7 @@ async function checkSession(){
   return;
  }
 
- if(data.session){
+ if(data.session&&!recoveryMode){
   currentUser=data.session.user;
   await showApp();
  }

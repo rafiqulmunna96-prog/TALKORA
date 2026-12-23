@@ -7,18 +7,29 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#101827;color:white;font-family:Arial;padding:15px}
-header{text-align:center;color:#36d6b0;font-size:30px;padding:15px;font-weight:bold}
+body{margin:0;background:#101827;color:white;font-family:Arial;padding:10px}
+header{text-align:center;color:#36d6b0;font-size:27px;padding:12px;font-weight:bold}
 main{max-width:600px;margin:auto}
-.panel{background:#1c293b;padding:16px;border-radius:12px;margin:12px 0}
-input,button{width:100%;padding:13px;margin:6px 0;border:0;border-radius:8px;font-size:15px}
+.panel{background:#1c293b;padding:14px;border-radius:14px;margin:10px 0}
+input,button{padding:13px;margin:6px 0;border:0;border-radius:9px;font-size:15px}
 input{background:white;color:#111}
 button{background:#36d6b0;font-weight:bold;cursor:pointer}
 .hidden{display:none}
-#chatArea{height:280px;overflow:auto;background:#0c1421;padding:10px;border-radius:8px}
-.msg{background:#263b52;padding:10px;margin:7px 0;border-radius:8px;overflow-wrap:anywhere}
-#users button{background:#34465d;color:white;text-align:left}
+#users button{width:100%;background:#34465d;color:white;text-align:left}
+#chatName{margin:0}
+.chat-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;background:#172536;border-radius:12px}
+.chat-actions{display:flex;gap:8px}
+.chat-actions button{width:44px;height:44px;padding:8px;border-radius:50%;font-size:20px;margin:0}
+#chatArea{height:55vh;min-height:300px;overflow-y:auto;background:#0c1421;padding:12px;border-radius:10px;margin:10px 0}
+.msg{background:#263b52;padding:11px;margin:8px 0;border-radius:13px;overflow-wrap:anywhere;max-width:85%;width:fit-content}
+.composer{display:flex;align-items:center;gap:7px;background:#172536;padding:8px;border-radius:30px}
+.composer input{flex:1;min-width:0;margin:0;border-radius:25px;padding:13px}
+.composer button{width:44px;height:44px;flex-shrink:0;border-radius:50%;padding:5px;margin:0;font-size:18px}
 .status{color:#ffd27a;overflow-wrap:anywhere}
+@media(max-width:480px){
+ body{padding:6px}
+ #chatArea{height:55vh}
+}
 </style>
 <link rel="manifest" href="/TALKORA/manifest.json">
 <link rel="icon" href="/TALKORA/icon.svg" type="image/svg+xml">

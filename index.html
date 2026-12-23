@@ -94,3 +94,184 @@ db.auth.onAuthStateChange((event,session)=>{
 </script>
 </body>
 </html>
+
+const SUPABASE_URL = "https://tempuozezmjjbntpoolu.supabase.co";
+const SUPABASE_KEY = "sb_publishable_Kbbh9HM1lJaWN1aJTVPqxQ_LHnvxxev";
+
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let currentUser = null;
+let currentChat = null;
+let messageChannel = null;
+
+function status(t){
+ document.getElementById("status").innerText=t;
+}
+
+async function signup(){
+ const email=document.getElementById("email").value;
+ const password=document.getElementById("password").value;
+ const {error}=await db.auth.signUp({email,password});
+ status(error ? error.message : "Email confirmation check করুন।");
+}
+
+async function login(){
+ const email=document.getElementById("email").value;
+ const password=document.getElementById("password").value;
+ const {data,error}=await db.auth.signInWithPassword({email,password});
+ if(error){status(error.message);return;}
+ currentUser=data.user;
+ await showApp();
+}
+
+async function logout(){
+ await db.auth.signOut();
+ location.reload();
+}
+
+async function showApp(){
+ document.getElementById("authBox").classList.add("hidden");
+ document.getElementById("appBox").classList.remove("hidden");
+ document.getElementById("myName").innerText=currentUser.email;
+ loadUsers();
+}
+
+async function loadUsers(){
+ const {data,error}=await db.from("profiles")
+ .select("id,username,display_name")
+ .neq("id",currentUser.id);
+
+ const box=document.getElementById("users");
+ if(error){box.innerText=error.message;return;}
+ box.innerHTML="";
+
+ data.forEach(user=>{
+  const b=document.createElement("button");
+  b.innerText=user.display_name || user.username || user.id;
+  b.onclick=()=>openChat(user);
+  box.appendChild(b);
+ });
+}
+
+async function openChat(user){
+ const {data,error}=await db.rpc("create_private_chat",{
+  target_user:user.id
+ });
+ if(error){alert(error.message);return;}
+
+ currentChat=data;
+ document.getElementById("chatName").innerText=
+ user.display_name || user.username || "Private Chat";
+
+ await loadMessages();
+
+ if(messageChannel) await db.removeChannel(messageChannel);
+
+ messageChannel=db.channel("talkora-messages")
+ .on("postgres_changes",{
+  event:"INSERT",
+  schema:"public",
+  table:"messages",
+  filter:"conversation_id=eq."+currentChat
+ },payload=>{
+  showMessage(payload.new);
+ })
+ .subscribe();
+}
+
+async function loadMessages(){
+ const {data,error}=await db.from("messages")
+ .select("*")
+ .eq("conversation_id",currentChat)
+ .order("created_at");
+
+ if(error){alert(error.message);return;}
+ const box=document.getElementById("chatArea");
+ box.innerHTML="";
+ data.forEach(showMessage);
+}
+
+function showMessage(m){
+ const box=document.getElementById("chatArea");
+ const div=document.createElement("div");
+ div.className="msg";
+
+ if(m.message_type==="image"){
+  const img=document.createElement("img");
+  img.src=m.body;
+  img.style.maxWidth="100%";
+  div.appendChild(img);
+ }else if(m.message_type==="audio"){
+  const audio=document.createElement("audio");
+  audio.controls=true;
+  audio.src=m.body;
+  div.appendChild(audio);
+ }else{
+  div.textContent=m.body;
+ }
+ box.appendChild(div);
+ box.scrollTop=box.scrollHeight;
+}
+
+async function sendMessage(){
+ if(!currentChat)return alert("আগে একজন ইউজার নির্বাচন করুন");
+ const body=document.getElementById("message").value.trim();
+ if(!body)return;
+
+ const {error}=await db.from("messages").insert({
+  conversation_id:currentChat,
+  sender_id:currentUser.id,
+  body:body,
+  message_type:"text"
+ });
+ if(error){alert(error.message);return;}
+ document.getElementById("message").value="";
+}
+
+async function uploadMedia(){
+ if(!currentChat)return alert("আগে একজন ইউজার নির্বাচন করুন");
+
+ const file=document.getElementById("mediaFile").files[0];
+ if(!file)return alert("একটি ছবি বা অডিও ফাইল নির্বাচন করুন");
+
+ const type=file.type.startsWith("image/")?"image":"audio";
+ const path=currentChat+"/"+currentUser.id+"/"+Date.now()+"_"+file.name;
+
+ const {error:uploadError}=await db.storage
+ .from("talkora-media").upload(path,file);
+
+ if(uploadError){alert(uploadError.message);return;}
+
+ const {data}=db.storage.from("talkora-media").getPublicUrl(path);
+
+ const {error}=await db.from("messages").insert({
+  conversation_id:currentChat,
+  sender_id:currentUser.id,
+  body:data.publicUrl,
+  message_type:type,
+  media_path:path,
+  media_mime_type:file.type
+ });
+
+ if(error)alert(error.message);
+ else alert("ফাইল পাঠানো হয়েছে");
+}
+
+function startCall(type){
+ alert(type==="audio"
+ ?"Audio calling এখনো চালু হয়নি।"
+ :"Video calling এখনো চালু হয়নি।");
+}
+
+async function checkSession(){
+ const {data}=await db.auth.getSession();
+ if(data.session){
+  currentUser=data.session.user;
+  await showApp();
+ }
+}
+
+checkSession();
+</script>
+</body>
+</html>

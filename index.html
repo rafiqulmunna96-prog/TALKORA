@@ -20,15 +20,15 @@
 #peopleList{display:flex;gap:9px;overflow-x:auto;padding-bottom:4px}.person{flex:0 0 auto;display:flex;align-items:center;gap:8px;background:#122b48;border-radius:22px;padding:7px 12px;color:white}
 .avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--mint);color:#03251f;font-weight:bold}
 #empty{margin:auto;text-align:center;color:var(--muted);padding:30px}.chat{display:none;flex:1;min-height:0;flex-direction:column}
-.chat-header{display:flex;align-items:center;gap:12px;padding:14px 15px;background:#091c33;border-bottom:1px solid #1c3551}.chat-header .avatar{width:48px;height:48px;font-size:20px;flex-shrink:0}
+.chat-header{display:flex;align-items:center;gap:9px;padding:9px 11px;background:#091c33;border-bottom:1px solid #1c3551}.chat-header .avatar{width:42px;height:42px;font-size:18px;flex-shrink:0}
 .personInfo{min-width:0;flex:1}.personInfo b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.online{color:#28e58c;font-size:13px;margin-top:4px}
-.chat-actions{display:flex;gap:9px}.callbtn{width:46px;height:46px;border-radius:50%;background:#173958;color:white;font-size:21px}
-#chatArea{flex:1;overflow-y:auto;padding:18px 14px 24px;display:flex;flex-direction:column;gap:11px}
-.msg{max-width:82%;padding:12px 15px;border-radius:19px;overflow-wrap:anywhere;line-height:1.4}.msg.mine{align-self:flex-end;background:#008c78;border-bottom-right-radius:5px}.msg.theirs{align-self:flex-start;background:#203a59;border-bottom-left-radius:5px}
-.msg img{display:block;max-width:100%;max-height:260px;border-radius:12px;margin-top:4px}.msg audio{max-width:100%;width:230px;margin-top:5px}.meta{font-size:11px;color:#c5d5e6;text-align:right;margin-top:5px}
-.composer{display:flex;align-items:center;gap:6px;padding:10px 9px calc(10px + env(safe-area-inset-bottom));background:#091c33;border-top:1px solid #1c3551}
-.iconbtn{width:40px;height:48px;border-radius:50%;background:transparent;color:var(--mint);font-size:23px;flex-shrink:0}#messageInput{min-width:0;flex:1;background:#1b3553;border:0;border-radius:28px;padding:15px 14px;color:white;outline:none}
-#sendBtn{width:48px;height:48px;border-radius:50%;background:var(--mint);color:#03251f;font-size:22px;font-weight:bold;flex-shrink:0}#fileInput{display:none}
+.chat-actions{display:flex;gap:9px}.callbtn{width:40px;height:40px;border-radius:50%;background:#173958;color:white;font-size:19px}
+#chatArea{flex:1;overflow-y:auto;padding:8px 9px 12px;display:flex;flex-direction:column;gap:6px}
+.msg{max-width:88%;padding:8px 11px;border-radius:15px;overflow-wrap:anywhere;line-height:1.3;font-size:14px}.msg.mine{align-self:flex-end;background:#008c78;border-bottom-right-radius:5px}.msg.theirs{align-self:flex-start;background:#203a59;border-bottom-left-radius:5px}
+.msg img{display:block;max-width:100%;max-height:260px;border-radius:12px;margin-top:4px}.msg audio{max-width:100%;width:230px;margin-top:5px}.meta{font-size:10px;color:#c5d5e6;text-align:right;margin-top:3px}
+.composer{display:flex;align-items:center;gap:3px;padding:5px 6px calc(5px + env(safe-area-inset-bottom));background:#091c33;border-top:1px solid #1c3551}
+.iconbtn{width:34px;height:40px;border-radius:50%;background:transparent;color:var(--mint);font-size:20px;flex-shrink:0}#messageInput{min-width:0;flex:1;background:#1b3553;border:0;border-radius:24px;padding:11px 12px;color:white;outline:none;font-size:14px}
+#sendBtn{width:40px;height:40px;border-radius:50%;background:var(--mint);color:#03251f;font-size:20px;font-weight:bold;flex-shrink:0}#fileInput{display:none}
 #callLayer{display:none;position:fixed;inset:0;background:#020914ee;z-index:20;align-items:center;justify-content:center;padding:18px}
 .callCard{width:min(100%,520px);background:#102944;border:1px solid #2c4b6b;border-radius:22px;padding:18px;text-align:center}
 #remoteVideo{width:100%;max-height:55vh;background:#020914;border-radius:16px;object-fit:cover;display:none}
@@ -51,7 +51,9 @@
 <div class="chat-actions"><button class="callbtn" title="Audio call" onclick="startCall('audio')">☎</button><button class="callbtn" title="Video call" onclick="startCall('video')">▣</button></div></header>
 <main id="chatArea"></main>
 <div class="composer"><input id="fileInput" type="file" accept="image/*,audio/*"><button class="iconbtn" title="Attachment" onclick="document.getElementById('fileInput').click()">📎</button>
-<input id="messageInput" placeholder="Message..." autocomplete="off"><button class="iconbtn" title="Record voice message" id="recordBtn" onclick="toggleRecording()">🎙</button>
+<input id="messageInput" placeholder="Message..." autocomplete="off"><button class="iconbtn" title="Start voice recording" id="recordBtn" onclick="toggleRecording()">🎙</button>
+<button class="iconbtn" title="Send recorded voice" id="sendVoiceBtn" style="display:none;color:#16d8b2" onclick="sendRecordedVoice()">➤</button>
+<button class="iconbtn" title="Cancel recording" id="cancelVoiceBtn" style="display:none;color:#ff7185" onclick="cancelRecordedVoice()">✕</button>
 <button class="iconbtn" title="Emoji" onclick="addEmoji()">☺</button><button id="sendBtn" title="Send" onclick="sendMessage()">➤</button></div>
 </section></section></div>
 
@@ -85,10 +87,66 @@ const meta=document.createElement('div');meta.className='meta';meta.textContent=
 async function sendMessage(){const input=$('messageInput'),body=input.value.trim();if(!activeConversation||!body)return;input.value='';const {data,error}=await db.from('messages').insert({conversation_id:activeConversation,sender_id:currentUser.id,body,message_type:'text'}).select().single();if(error){input.value=body;alert(error.message);return}await renderMessage(data)}
 function addEmoji(){const i=$('messageInput');i.value+='😊';i.focus()}
 $('messageInput').addEventListener('keydown',e=>{if(e.key==='Enter')sendMessage()});
-async function uploadAudioBlob(blob){const ext=blob.type.includes('ogg')?'ogg':blob.type.includes('mp4')?'m4a':'webm';const file=new File([blob],'voice_'+Date.now()+'.'+ext,{type:blob.type||'audio/webm'});await uploadMediaFile(file,'audio')}
-async function uploadMediaFile(file,type){const path=activeConversation+'/'+currentUser.id+'/'+Date.now()+'_'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_');const {error:upErr}=await db.storage.from('talkora-media').upload(path,file,{upsert:false});if(upErr){alert(upErr.message);return}const {data,error}=await db.from('messages').insert({conversation_id:activeConversation,sender_id:currentUser.id,body:'',message_type:type,media_path:path,media_mime_type:file.type}).select().single();if(error)alert(error.message);else await renderMessage(data)}
-$('fileInput').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;if(!activeConversation){alert('আগে একজনকে নির্বাচন করুন।');e.target.value='';return}const t=f.type.startsWith('image/')?'image':f.type.startsWith('audio/')?'audio':null;if(!t){alert('শুধু ছবি বা অডিও ফাইল পাঠানো যাবে।');e.target.value='';return}await uploadMediaFile(f,t);e.target.value=''});
-async function toggleRecording(){if(!activeConversation){alert('আগে একজনকে নির্বাচন করুন।');return}if(recorder&&recorder.state==='recording'){recorder.stop();$('recordBtn').textContent='🎙';return}try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});recordedChunks=[];recorder=new MediaRecorder(stream);recorder.ondataavailable=e=>{if(e.data.size)recordedChunks.push(e.data)};recorder.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());const blob=new Blob(recordedChunks,{type:recorder.mimeType||'audio/webm'});if(blob.size)await uploadAudioBlob(blob)};recorder.start();$('recordBtn').textContent='⏹'}catch(e){alert('মাইক্রোফোন অনুমতি বা সুবিধা পাওয়া যায়নি: '+e.message)}}
+let pendingVoiceBlob=null;
+function setVoiceStatus(message){$('messageInput').placeholder=message}
+function voiceMimeType(){
+ const types=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'];
+ return types.find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t))||'';
+}
+async function uploadMediaFile(file,type){
+ const path=activeConversation+'/'+currentUser.id+'/'+Date.now()+'_'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+ const {error:upErr}=await db.storage.from('talkora-media').upload(path,file,{upsert:false,contentType:file.type});
+ if(upErr)throw upErr;
+ const {data,error}=await db.from('messages').insert({conversation_id:activeConversation,sender_id:currentUser.id,body:'',message_type:type,media_path:path,media_mime_type:file.type}).select().single();
+ if(error)throw error;
+ await renderMessage(data);
+}
+async function toggleRecording(){
+ if(!activeConversation){alert('আগে একজনকে নির্বাচন করুন।');return}
+ if(recorder&&recorder.state==='recording'){recorder.stop();return}
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  recordedChunks=[];
+  const mime=voiceMimeType();
+  recorder=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream);
+  recorder.ondataavailable=e=>{if(e.data&&e.data.size>0)recordedChunks.push(e.data)};
+  recorder.onerror=e=>{stream.getTracks().forEach(t=>t.stop());$('recordBtn').textContent='🎙';alert('রেকর্ডিং সমস্যা: '+(e.error?.message||'Unknown error'))};
+  recorder.onstop=()=>{
+   stream.getTracks().forEach(t=>t.stop());
+   const blobType=recorder.mimeType||recordedChunks[0]?.type||'audio/webm';
+   pendingVoiceBlob=new Blob(recordedChunks,{type:blobType});
+   $('recordBtn').textContent='🎙';
+   if(pendingVoiceBlob.size>0){
+    $('sendVoiceBtn').style.display='inline-block';
+    $('cancelVoiceBtn').style.display='inline-block';
+    setVoiceStatus('রেকর্ডিং প্রস্তুত — পাঠাতে ➤ চাপুন');
+   }else{setVoiceStatus('কোনো অডিও রেকর্ড হয়নি');alert('কোনো অডিও রেকর্ড হয়নি। আবার চেষ্টা করুন।')}
+  };
+  recorder.start(250);
+  $('recordBtn').textContent='⏹';
+  setVoiceStatus('🔴 রেকর্ডিং চলছে — বন্ধ করতে ⏹ চাপুন');
+ }catch(e){alert('মাইক্রোফোন অনুমতি বা সুবিধা পাওয়া যায়নি: '+e.message)}
+}
+async function sendRecordedVoice(){
+ if(!pendingVoiceBlob||!activeConversation)return;
+ $('sendVoiceBtn').disabled=true;
+ setVoiceStatus('ভয়েস পাঠানো হচ্ছে...');
+ try{
+  const ext=pendingVoiceBlob.type.includes('mp4')?'m4a':pendingVoiceBlob.type.includes('ogg')?'ogg':'webm';
+  const file=new File([pendingVoiceBlob],'voice_'+Date.now()+'.'+ext,{type:pendingVoiceBlob.type||'audio/webm'});
+  await uploadMediaFile(file,'audio');
+  pendingVoiceBlob=null;
+  $('sendVoiceBtn').style.display='none';$('cancelVoiceBtn').style.display='none';
+  setVoiceStatus('Message...');
+  alert('ভয়েস মেসেজ পাঠানো হয়েছে।');
+ }catch(e){alert('ভয়েস পাঠানো যায়নি: '+(e.message||e));setVoiceStatus('আবার পাঠাতে ➤ চাপুন');}
+ finally{$('sendVoiceBtn').disabled=false;}
+}
+function cancelRecordedVoice(){
+ pendingVoiceBlob=null;recordedChunks=[];
+ $('sendVoiceBtn').style.display='none';$('cancelVoiceBtn').style.display='none';
+ setVoiceStatus('Message...');
+}
 
 async function sendSignal(payload){if(!callChannel)throw new Error('কল সংযোগ প্রস্তুত নয়');await callChannel.send({type:'broadcast',event:'signal',payload:{...payload,from:currentUser.id,conversationId:activeConversation}})}
 function showCall(mode,title,st){$('callLayer').style.display='flex';$('callTitle').textContent=title;$('callStatus').textContent=st;$('incomingControls').style.display='none';$('activeControls').style.display='flex';$('remoteVideo').style.display=mode==='video'?'block':'none';$('localVideo').style.display=mode==='video'?'block':'none'}

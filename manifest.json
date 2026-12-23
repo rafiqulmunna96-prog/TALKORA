@@ -1,8 +1,19 @@
-"icons": [
-  {
-    "src": "/TALKORA/icon-192.png",
-    "sizes": "192x192",
-    "type": "image/png",
-    "purpose": "any"
-  }
-]
+{
+  "name": "TALKORA",
+  "short_name": "TALKORA",
+  "id": "/TALKORA/",
+  "start_url": "/TALKORA/",
+  "scope": "/TALKORA/",
+  "display": "standalone",
+  "background_color": "#101827",
+  "theme_color": "#101827",
+  "description": "TALKORA - Connect, Chat, Share",
+  "icons": [
+    {
+      "src": "/TALKORA/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

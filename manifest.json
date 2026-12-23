@@ -1,1 +1,18 @@
-
+{
+  "name": "TALKORA",
+  "short_name": "TALKORA",
+  "start_url": "/TALKORA/",
+  "scope": "/TALKORA/",
+  "display": "standalone",
+  "background_color": "#101827",
+  "theme_color": "#101827",
+  "description": "TALKORA - Connect, Chat, Share",
+  "icons": [
+    {
+      "src": "/TALKORA/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

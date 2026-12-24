@@ -1,3 +1,0 @@
-User-agent: *
-Allow: /
-Sitemap: https://rafiqulmunna96-prog.github.io/TALKORA/sitemap.xml
